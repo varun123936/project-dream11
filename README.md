@@ -1,8 +1,8 @@
 # Dream11 Genie 🏏
 
 The Week 1 project for **Agentic AI for Developers**. A ReAct **agent** (LLM + tools + loop)
-that reasons over live-style cricket data and returns a fantasy XI — a captain, a
-vice-captain, and a one-line reason for every pick.
+that answers cricket questions and can build a fantasy XI — a captain, a vice-captain,
+and a one-line reason for every pick.
 
 Built with **LangGraph** + **Groq** (free tier). Data is baked-in sample data
 (`data.py`) so it runs offline and deterministically; the tools are structured so a real
@@ -43,6 +43,11 @@ python run.py "CSK vs MI" -q  # hide the reasoning trace
 streamlit run app.py
 ```
 
+In the UI, choose a fixture and enter a cricket question (for example, "Who is the
+best batsman to pick among these squads?"). Choose **Ask Genie** for a written answer,
+or **Generate my XI** to build a team using your optional preferences. Answers are
+based on the project's illustrative sample data, not live match data.
+
 ## Files
 | File | Role |
 |------|------|
@@ -50,10 +55,10 @@ streamlit run app.py
 | `tools.py` | The four agent tools (the "hands") |
 | `validate.py` | The hard rules in code — 11 players, role quotas, ≤100 credits, ≤7 per team, plus deterministic credit repair |
 | `schema.py` | The `Team` / `Pick` structured-output schema |
-| `agent.py` | The LangGraph ReAct agent + `pick_team()` |
+| `agent.py` | The LangGraph ReAct agent, `pick_team()` and `answer_question()` |
 | `run.py` | CLI runner (prints the XI + a trace) |
 | `app.py` | Streamlit UI |
-| `test_offline.py` | Offline tests for the tools/schema |
+| `test_offline.py` | Offline tests for questions, tools, schema and validation |
 
 ## Going live
 Replace the bodies in `tools.py` with real API calls (keep the signatures). The agent,
@@ -66,6 +71,8 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 
 python -m streamlit run app.py
+or
+& ".\.venv\Scripts\python.exe" -m streamlit run app.py
 
 -------------------------------------------------------------------------------------------
 

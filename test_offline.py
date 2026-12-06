@@ -3,6 +3,10 @@
 Validates the tools and schema (the deterministic plumbing) so we know the data
 layer is sound BEFORE spending Groq calls on the full agent. Run: python test_offline.py
 """
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import agent
 from data import PLAYERS, SQUADS
 from schema import Pick, Team
 from tools import get_match_squads, get_player_stats, search_form, get_pitch_report
@@ -16,6 +20,29 @@ def check(name, cond):
 
 def main():
     print("Offline tests — tools & schema")
+
+    class FakeAgent:
+        def __init__(self):
+            self.input = None
+
+        def invoke(self, input, config):
+            self.input = input
+            return {
+                "messages": [
+                    SimpleNamespace(content="Gaikwad is the strongest pick.")
+                ]
+            }
+
+    fake_agent = FakeAgent()
+    with patch("agent.build_agent", return_value=fake_agent):
+        answer = agent.answer_question(
+            "CSK vs MI", "Who is the best batsman to pick among these squads?"
+        )
+    check("question answer returned", answer == "Gaikwad is the strongest pick.")
+    check(
+        "question includes selected fixture",
+        fake_agent.input["messages"][0][1].startswith("Selected fixture: CSK vs MI"),
+    )
 
     squads = get_match_squads("CSK vs MI")
     check("get_match_squads returns venue", "Chepauk" in squads["venue"])

@@ -53,6 +53,15 @@ Finish with the final XI: each player with a one-line reason, plus a short overa
 strategy. Back the picks the data supports, not big names who are out of form.
 """
 
+QUESTION_SYSTEM = """You are Dream11 Genie, a helpful cricket and fantasy-cricket advisor.
+Answer the user's question about the selected fixture directly and concisely.
+Use the available tools when the question depends on squad, player form, team form,
+or pitch information. Look up stats for the players being compared instead of guessing.
+The project contains illustrative sample data, not live or official match data; be
+clear about that limitation and say when the available data cannot answer a question.
+Do not build a full fantasy XI unless the user specifically asks for one.
+"""
+
 
 # max_retries: the free Groq tier allows 8000 tokens per MINUTE, and this agent's
 # context grows with every tool call — by the later steps a single request is ~4k,
@@ -65,12 +74,26 @@ def _llm(temperature: float = 0.2, **kwargs) -> ChatGroq:
     return ChatGroq(model=MODEL, temperature=temperature, **kwargs)
 
 
-def build_agent():
+def build_agent(system_prompt: str = SYSTEM):
     """Return the compiled ReAct agent (LLM + tools + loop)."""
-    return create_agent(_llm(), TOOLS, system_prompt=SYSTEM)
+    return create_agent(_llm(), TOOLS, system_prompt=system_prompt)
 
 
-def pick_team(match: str, verbose: bool = True) -> Team:
+def answer_question(match: str, question: str) -> str:
+    """Answer a free-form cricket question using the selected fixture's data."""
+    agent = build_agent(QUESTION_SYSTEM)
+    result = agent.invoke(
+        {
+            "messages": [
+                ("user", f"Selected fixture: {match}\nQuestion: {question.strip()}")
+            ]
+        },
+        config={"recursion_limit": 50},
+    )
+    return str(result["messages"][-1].content).strip()
+
+
+def pick_team(match: str, verbose: bool = True, request: str | None = None) -> Team:
     """Run the agent end-to-end for a fixture and return a structured Team.
 
     Two steps: (1) the ReAct agent gathers data and reasons to a textual answer,
@@ -80,8 +103,11 @@ def pick_team(match: str, verbose: bool = True) -> Team:
     # The system prompt asks the agent to look up a dozen+ players' stats plus
     # squads/pitch/form — each is a node visit, so give the loop generous headroom
     # (LangGraph counts every step; a thorough run can exceed the default 25).
+    user_message = f"Pick my Dream11 XI for {match}."
+    if request and request.strip():
+        user_message += f"\nUser preferences: {request.strip()}"
     result = agent.invoke(
-        {"messages": [("user", f"Pick my Dream11 XI for {match}.")]},
+        {"messages": [("user", user_message)]},
         config={"recursion_limit": 50},
     )
     messages = result["messages"]
